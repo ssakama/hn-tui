@@ -28,6 +28,7 @@ type CommentNode struct {
 	Children []*CommentNode
 	Expanded bool
 	Loaded   bool // children fetched
+	Loading  bool // children fetch in flight
 }
 
 type Model struct {
@@ -90,6 +91,11 @@ type commentsLoadedMsg struct {
 	err     error
 }
 
+type kidsLoadedMsg struct {
+	parentID int
+	items    []*Item
+}
+
 // ---------- init ----------
 
 func (m *Model) Init() tea.Cmd {
@@ -122,72 +128,44 @@ func (m *Model) loadTopStories() tea.Cmd {
 
 func (m *Model) loadComments(story *Item) tea.Cmd {
 	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		roots := buildTree(ctx, m.client, m.cache, story.Kids)
-		// expand first level
-		for _, r := range roots {
-			r.Expanded = true
+		items := FetchItems(ctx, m.client, m.cache, story.Kids)
+		var roots []*CommentNode
+		for _, it := range items {
+			if it == nil {
+				continue
+			}
+			roots = append(roots, &CommentNode{Item: it, Depth: 0})
 		}
 		return commentsLoadedMsg{storyID: story.ID, roots: roots}
 	}
 }
 
-// buildTree fetches the entire descendant tree level-by-level, batching all
-// IDs at each level into a single FetchItems call so the worker pool can
-// service them in parallel.
-func buildTree(ctx context.Context, client HNClient, cache *Cache, rootIDs []int) []*CommentNode {
-	if len(rootIDs) == 0 {
-		return nil
+func (m *Model) loadKids(node *CommentNode) tea.Cmd {
+	parentID := node.Item.ID
+	ids := append([]int(nil), node.Item.Kids...)
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		items := FetchItems(ctx, m.client, m.cache, ids)
+		return kidsLoadedMsg{parentID: parentID, items: items}
 	}
-	items := FetchItems(ctx, client, cache, rootIDs)
-	roots := make([]*CommentNode, 0, len(items))
-	current := make([]*CommentNode, 0, len(items))
-	for _, it := range items {
-		if it == nil {
-			continue
-		}
-		n := &CommentNode{Item: it, Depth: 0}
-		roots = append(roots, n)
-		current = append(current, n)
-	}
-	for len(current) > 0 {
-		var ids []int
-		for _, n := range current {
-			if n.Item.Dead || n.Item.Deleted {
-				continue
-			}
-			ids = append(ids, n.Item.Kids...)
-		}
-		if len(ids) == 0 {
-			break
-		}
-		fetched := FetchItems(ctx, client, cache, ids)
-		byID := make(map[int]*Item, len(fetched))
-		for _, it := range fetched {
-			if it != nil {
-				byID[it.ID] = it
-			}
-		}
-		next := make([]*CommentNode, 0, len(ids))
-		for _, n := range current {
-			if n.Item.Dead || n.Item.Deleted {
-				continue
-			}
-			for _, kid := range n.Item.Kids {
-				it := byID[kid]
-				if it == nil {
-					continue
-				}
-				child := &CommentNode{Item: it, Depth: n.Depth + 1, Parent: n}
-				n.Children = append(n.Children, child)
-				next = append(next, child)
-			}
-		}
-		current = next
-	}
-	return roots
 }
+
+func findNode(roots []*CommentNode, id int) *CommentNode {
+	for _, r := range roots {
+		if r.Item.ID == id {
+			return r
+		}
+		if n := findNode(r.Children, id); n != nil {
+			return n
+		}
+	}
+	return nil
+}
+
+
 
 // ---------- update ----------
 
@@ -228,6 +206,23 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.commentsLoaded = true
 		m.commentSel = 0
 		m.commentTop = 0
+		m.rebuildComments()
+		return m, nil
+
+	case kidsLoadedMsg:
+		node := findNode(m.roots, msg.parentID)
+		if node == nil {
+			return m, nil
+		}
+		node.Loading = false
+		node.Loaded = true
+		for _, it := range msg.items {
+			if it == nil {
+				continue
+			}
+			node.Children = append(node.Children, &CommentNode{Item: it, Depth: node.Depth + 1, Parent: node})
+		}
+		node.Expanded = true
 		m.rebuildComments()
 		return m, nil
 
@@ -346,6 +341,14 @@ func (m *Model) handleCommentsKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "l":
 		if m.commentSel < len(m.flat) {
 			n := m.flat[m.commentSel]
+			if n.Loading {
+				return m, nil
+			}
+			if !n.Loaded && len(n.Item.Kids) > 0 {
+				n.Loading = true
+				m.rebuildComments()
+				return m, m.loadKids(n)
+			}
 			if !n.Expanded && len(n.Children) > 0 {
 				n.Expanded = true
 				m.rebuildComments()

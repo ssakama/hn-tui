@@ -145,12 +145,24 @@ func (m *Model) rebuildComments() {
 	}
 	now := time.Now()
 	for idx, n := range m.flat {
+		hasKids := len(n.Item.Kids) > 0
 		marker := " "
-		if len(n.Children) > 0 {
+		if hasKids {
 			if n.Expanded {
 				marker = "▼"
 			} else {
 				marker = "▶"
+			}
+		}
+		var badge string
+		if hasKids {
+			switch {
+			case n.Loading:
+				badge = " [loading...]"
+			case n.Expanded:
+				badge = " [-]"
+			default:
+				badge = fmt.Sprintf(" [+%d]", len(n.Item.Kids))
 			}
 		}
 		indent := strings.Repeat("  ", n.Depth)
@@ -161,10 +173,11 @@ func (m *Model) rebuildComments() {
 			author = n.Item.By
 			text = SanitizeHTML(n.Item.Text)
 		}
-		headPlain := fmt.Sprintf("%s%s %s %s", indent, marker, author, TimeAgo(n.Item.Time, now))
+		timeStr := TimeAgo(n.Item.Time, now)
+		headPlain := fmt.Sprintf("%s%s %s %s%s", indent, marker, author, timeStr, badge)
 		headPlain = Truncate(headPlain, m.w)
 		prefix := fmt.Sprintf("%s%s ", indent, marker)
-		suffix := " " + TimeAgo(n.Item.Time, now)
+		suffix := " " + timeStr + badge
 		headStyled := styleFaint.Render(prefix) + styleFaint.Render(styleAuthor.Render(author)) + styleFaint.Render(suffix)
 		headStyled = truncateANSIAware(headStyled, m.w)
 		m.commentLines = append(m.commentLines, renderedLine{plain: headPlain, styled: headStyled, nodeIdx: idx})
