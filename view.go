@@ -178,7 +178,7 @@ func (m *Model) rebuildComments() {
 		}
 		timeStr := TimeAgo(n.Item.Time, now)
 		suffix := " " + timeStr + badge
-		headStyled := styleFaint.Render(indent) + styleFaint.Render(styleAuthor.Render(author)) + styleFaint.Render(suffix)
+		headStyled := styleFaint.Render(indent) + styleAuthor.Render(author) + styleFaint.Render(suffix)
 		headStyled = truncateANSIAware(headStyled, innerW)
 		m.commentLines = append(m.commentLines, renderedLine{styled: headStyled, nodeIdx: idx, isHeader: true})
 
