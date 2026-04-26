@@ -11,14 +11,14 @@ import (
 var (
 	styleNumber = lipgloss.NewStyle().Foreground(lipgloss.Color("3"))
 	styleDomain = lipgloss.NewStyle().Foreground(lipgloss.Color("4"))
-	styleAuthor = lipgloss.NewStyle().Foreground(lipgloss.Color("2"))
+	styleAuthor = lipgloss.NewStyle().Foreground(lipgloss.Color("10"))
+	styleCursor = lipgloss.NewStyle().Foreground(lipgloss.Color("2"))
 	styleFaint  = lipgloss.NewStyle().Faint(true)
 )
 
-const (
-	cursorOn  = "▶ "
-	cursorOff = "  "
-)
+const cursorOff = "  "
+
+var cursorOn = styleCursor.Render("▶") + " "
 
 func (m *Model) View() string {
 	if m.w == 0 || m.h == 0 {
