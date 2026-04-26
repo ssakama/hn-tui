@@ -214,7 +214,7 @@ func (m *Model) viewKeyguide() string {
 	if m.screen == screenList {
 		s = "j/k move  ⏎ open  o browser  y copy  r reload  q quit"
 	} else {
-		s = "j/k move  l expand  h collapse  y copy  r reload  q back"
+		s = "j/k move  l expand  h collapse  o browser  y copy  r reload  q back"
 	}
 	s = Truncate(s, m.w)
 	return styleFaint.Render(s)

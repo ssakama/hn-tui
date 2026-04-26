@@ -392,6 +392,12 @@ func (m *Model) handleCommentsKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.commentTop--
 		}
 		m.followCommentSel()
+	case "o":
+		if m.story != nil && m.story.URL != "" {
+			if err := openBrowser(m.story.URL); err != nil {
+				m.err = err.Error()
+			}
+		}
 	case "y":
 		if m.story != nil {
 			u := m.story.URL
