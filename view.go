@@ -11,8 +11,8 @@ import (
 var (
 	styleNumber = lipgloss.NewStyle().Foreground(lipgloss.Color("3"))
 	styleDomain = lipgloss.NewStyle().Foreground(lipgloss.Color("4"))
-	styleAuthor = lipgloss.NewStyle().Foreground(lipgloss.Color("10"))
-	styleCursor = lipgloss.NewStyle().Foreground(lipgloss.Color("2")).Faint(true)
+	styleAuthor = lipgloss.NewStyle().Foreground(lipgloss.Color("2"))
+	styleCursor = lipgloss.NewStyle().Foreground(lipgloss.Color("2"))
 	styleTitle  = lipgloss.NewStyle().Bold(true)
 	styleFaint  = lipgloss.NewStyle().Faint(true)
 )
