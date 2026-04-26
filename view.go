@@ -12,7 +12,8 @@ var (
 	styleNumber = lipgloss.NewStyle().Foreground(lipgloss.Color("3"))
 	styleDomain = lipgloss.NewStyle().Foreground(lipgloss.Color("4"))
 	styleAuthor = lipgloss.NewStyle().Foreground(lipgloss.Color("10"))
-	styleCursor = lipgloss.NewStyle().Foreground(lipgloss.Color("2"))
+	styleCursor = lipgloss.NewStyle().Foreground(lipgloss.Color("2")).Faint(true)
+	styleTitle  = lipgloss.NewStyle().Bold(true)
 	styleFaint  = lipgloss.NewStyle().Faint(true)
 )
 
@@ -93,13 +94,13 @@ func (m *Model) viewComments() string {
 	}
 	now := time.Now()
 	header := []string{
-		m.story.Title,
+		styleTitle.Render(m.story.Title),
 		m.story.URL,
 		styleFaint.Render(fmt.Sprintf("%d points by %s %s | %d comments",
 			m.story.Score, m.story.By, TimeAgo(m.story.Time, now), m.story.Descendants)),
 	}
 	for i, h := range header {
-		header[i] = Truncate(h, m.w)
+		header[i] = truncateANSIAware(h, m.w)
 	}
 
 	var bodyLines []string
