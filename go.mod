@@ -1,4 +1,4 @@
-module github.com/sakas/hn-tui
+module github.com/ssakama/hn-tui
 
 go 1.26.2
 
