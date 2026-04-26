@@ -9,11 +9,15 @@ import (
 )
 
 var (
-	styleNumber  = lipgloss.NewStyle().Foreground(lipgloss.Color("3"))
-	styleDomain  = lipgloss.NewStyle().Foreground(lipgloss.Color("4"))
-	styleAuthor  = lipgloss.NewStyle().Foreground(lipgloss.Color("2"))
-	styleFaint   = lipgloss.NewStyle().Faint(true)
-	styleReverse = lipgloss.NewStyle().Reverse(true)
+	styleNumber = lipgloss.NewStyle().Foreground(lipgloss.Color("3"))
+	styleDomain = lipgloss.NewStyle().Foreground(lipgloss.Color("4"))
+	styleAuthor = lipgloss.NewStyle().Foreground(lipgloss.Color("2"))
+	styleFaint  = lipgloss.NewStyle().Faint(true)
+)
+
+const (
+	cursorOn  = "▶ "
+	cursorOff = "  "
 )
 
 func (m *Model) View() string {
@@ -39,6 +43,10 @@ func (m *Model) viewList() string {
 	}
 	rows := make([]string, 0, len(m.stories)*2)
 	now := time.Now()
+	innerW := m.w - 2
+	if innerW < 1 {
+		innerW = 1
+	}
 	for i, s := range m.stories {
 		num := styleNumber.Render(fmt.Sprintf("%2d.", i+1))
 		title := s.Title
@@ -49,19 +57,18 @@ func (m *Model) viewList() string {
 		} else {
 			titleLine = fmt.Sprintf("%s %s", num, title)
 		}
-		titleLine = truncateANSIAware(titleLine, m.w)
+		titleLine = truncateANSIAware(titleLine, innerW)
 
-		comments := s.Descendants
-		meta := fmt.Sprintf("    %d points by %s %s | %d comments",
-			s.Score, s.By, TimeAgo(s.Time, now), comments)
-		meta = Truncate(meta, m.w)
+		meta := fmt.Sprintf("  %d points by %s %s | %d comments",
+			s.Score, s.By, TimeAgo(s.Time, now), s.Descendants)
+		meta = Truncate(meta, innerW)
 		metaStyled := styleFaint.Render(meta)
 
+		cursor := cursorOff
 		if i == m.listSel {
-			titleLine = styleReverse.Render(stripANSI(titleLine))
-			metaStyled = styleReverse.Render(meta)
+			cursor = cursorOn
 		}
-		rows = append(rows, titleLine, metaStyled)
+		rows = append(rows, cursor+titleLine, cursorOff+metaStyled)
 	}
 	// viewport slice
 	if m.listTop > len(rows) {
@@ -107,11 +114,11 @@ func (m *Model) viewComments() string {
 			m.commentTop = 0
 		}
 		for _, l := range m.commentLines[m.commentTop:end] {
-			if l.nodeIdx == m.commentSel && l.nodeIdx >= 0 {
-				bodyLines = append(bodyLines, styleReverse.Render(l.plain))
-			} else {
-				bodyLines = append(bodyLines, l.styled)
+			cursor := cursorOff
+			if l.isHeader && l.nodeIdx == m.commentSel {
+				cursor = cursorOn
 			}
+			bodyLines = append(bodyLines, cursor+l.styled)
 		}
 	}
 	vh := m.commentViewHeight()
@@ -144,16 +151,12 @@ func (m *Model) rebuildComments() {
 		walk(r)
 	}
 	now := time.Now()
+	innerW := m.w - 2
+	if innerW < 1 {
+		innerW = 1
+	}
 	for idx, n := range m.flat {
 		hasKids := len(n.Item.Kids) > 0
-		marker := " "
-		if hasKids {
-			if n.Expanded {
-				marker = "▼"
-			} else {
-				marker = "▶"
-			}
-		}
 		var badge string
 		if hasKids {
 			switch {
@@ -174,22 +177,19 @@ func (m *Model) rebuildComments() {
 			text = SanitizeHTML(n.Item.Text)
 		}
 		timeStr := TimeAgo(n.Item.Time, now)
-		headPlain := fmt.Sprintf("%s%s %s %s%s", indent, marker, author, timeStr, badge)
-		headPlain = Truncate(headPlain, m.w)
-		prefix := fmt.Sprintf("%s%s ", indent, marker)
 		suffix := " " + timeStr + badge
-		headStyled := styleFaint.Render(prefix) + styleFaint.Render(styleAuthor.Render(author)) + styleFaint.Render(suffix)
-		headStyled = truncateANSIAware(headStyled, m.w)
-		m.commentLines = append(m.commentLines, renderedLine{plain: headPlain, styled: headStyled, nodeIdx: idx})
+		headStyled := styleFaint.Render(indent) + styleFaint.Render(styleAuthor.Render(author)) + styleFaint.Render(suffix)
+		headStyled = truncateANSIAware(headStyled, innerW)
+		m.commentLines = append(m.commentLines, renderedLine{styled: headStyled, nodeIdx: idx, isHeader: true})
 
-		bodyWidth := m.w - len(indent)
+		bodyWidth := innerW - len(indent)
 		if bodyWidth < 10 {
 			bodyWidth = 10
 		}
 		if text != "" {
 			for _, line := range WordWrap(text, bodyWidth) {
 				ln := indent + line
-				m.commentLines = append(m.commentLines, renderedLine{plain: ln, styled: ln, nodeIdx: idx})
+				m.commentLines = append(m.commentLines, renderedLine{styled: ln, nodeIdx: idx})
 			}
 		}
 		m.commentLines = append(m.commentLines, renderedLine{nodeIdx: -1})

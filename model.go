@@ -61,9 +61,9 @@ type Model struct {
 }
 
 type renderedLine struct {
-	plain   string // unstyled text, used when this line is on the selected node
-	styled  string // pre-styled text for the unselected state
-	nodeIdx int    // index in flat[], or -1 (spacing)
+	styled   string // pre-styled text, truncated to width-2 to leave room for cursor
+	nodeIdx  int    // index in flat[], or -1 (spacing)
+	isHeader bool   // header line of a comment (where cursor is drawn)
 }
 
 func NewModel(client HNClient) *Model {
