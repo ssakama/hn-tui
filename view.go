@@ -11,8 +11,9 @@ import (
 var (
 	styleNumber = lipgloss.NewStyle().Foreground(lipgloss.Color("3"))
 	styleDomain = lipgloss.NewStyle().Foreground(lipgloss.Color("4"))
-	styleAuthor = lipgloss.NewStyle().Foreground(lipgloss.Color("2"))
-	styleCursor = lipgloss.NewStyle().Foreground(lipgloss.Color("2"))
+	styleAuthor      = lipgloss.NewStyle().Foreground(lipgloss.Color("2"))
+	styleAuthorFaint = lipgloss.NewStyle().Foreground(lipgloss.Color("2")).Faint(true)
+	styleCursor      = lipgloss.NewStyle().Foreground(lipgloss.Color("2"))
 	styleTitle  = lipgloss.NewStyle().Bold(true)
 	styleFaint  = lipgloss.NewStyle().Faint(true)
 )
@@ -51,6 +52,9 @@ func (m *Model) viewList() string {
 	for i, s := range m.stories {
 		num := styleNumber.Render(fmt.Sprintf("%2d.", i+1))
 		title := s.Title
+		if i == m.listSel {
+			title = styleTitle.Render(title)
+		}
 		dom := Domain(s.URL)
 		var titleLine string
 		if dom != "" {
@@ -116,10 +120,12 @@ func (m *Model) viewComments() string {
 		}
 		for _, l := range m.commentLines[m.commentTop:end] {
 			cursor := cursorOff
+			text := l.styled
 			if l.isHeader && l.nodeIdx == m.commentSel {
 				cursor = cursorOn
+				text = l.styledSel
 			}
-			bodyLines = append(bodyLines, cursor+l.styled)
+			bodyLines = append(bodyLines, cursor+text)
 		}
 	}
 	vh := m.commentViewHeight()
@@ -179,9 +185,12 @@ func (m *Model) rebuildComments() {
 		}
 		timeStr := TimeAgo(n.Item.Time, now)
 		suffix := " " + timeStr + badge
-		headStyled := styleFaint.Render(indent) + styleAuthor.Render(author) + styleFaint.Render(suffix)
-		headStyled = truncateANSIAware(headStyled, innerW)
-		m.commentLines = append(m.commentLines, renderedLine{styled: headStyled, nodeIdx: idx, isHeader: true})
+		headBase := func(authorStyled string) string {
+			return styleFaint.Render(indent) + authorStyled + styleFaint.Render(suffix)
+		}
+		headStyled := truncateANSIAware(headBase(styleAuthorFaint.Render(author)), innerW)
+		headStyledSel := truncateANSIAware(headBase(styleAuthor.Render(author)), innerW)
+		m.commentLines = append(m.commentLines, renderedLine{styled: headStyled, styledSel: headStyledSel, nodeIdx: idx, isHeader: true})
 
 		bodyWidth := innerW - len(indent)
 		if bodyWidth < 10 {
